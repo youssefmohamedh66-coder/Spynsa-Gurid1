@@ -5,7 +5,6 @@ workflows:
     max_build_duration: 30
     environment:
       java: 17
-      android: true
     triggering:
       events:
         - push
@@ -20,7 +19,7 @@ workflows:
           cd "$HOME"
           curl -fsSL -o gradle-8.9-bin.zip https://services.gradle.org/distributions/gradle-8.9-bin.zip
           unzip -q -o gradle-8.9-bin.zip
-          ls "$HOME/gradle-8.9/bin/gradle"
+          "$HOME/gradle-8.9/bin/gradle" --version
       - name: Build debug APK
         script: |
           set -e
