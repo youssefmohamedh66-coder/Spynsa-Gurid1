@@ -8,22 +8,40 @@ workflows:
     environment:
       java: 17
 
-    
     scripts:
-      - name: Extract Android Project
+      - name: Extract and Build Android Project
         script: |
+          set -e
+
           mkdir -p /tmp/spynsa_src
           unzip -q Spynsa_v0.10.6.zip -d /tmp/spynsa_src
-          find /tmp/spynsa_src -name settings.gradle.kts -o -name settings.gradle
 
-      - name: Check Project Files
-        script: |
           PROJECT_FILE=$(find /tmp/spynsa_src -name settings.gradle.kts -o -name settings.gradle | head -n 1)
           if [ -z "$PROJECT_FILE" ]; then
-            echo "ERROR: Android Gradle project not found in ZIP"
+            echo "Android project not found"
             exit 1
           fi
+
           PROJECT_DIR=$(dirname "$PROJECT_FILE")
-          echo "Project directory: $PROJECT_DIR"
-          ls -la "$PROJECT_DIR"
-          ls -la "$PROJECT_DIR/gradle/wrapper" || true
+          cd "$PROJECT_DIR"
+
+          echo "Checking Gradle installation..."
+          if ! command -v gradle >/dev/null 2>&1; then
+            brew install gradle
+          fi
+
+          echo "Generating missing Gradle Wrapper..."
+          GRADLE_VERSION=$(sed -E 's/.*gradle-([0-9][0-9.]*)-(bin|all)\.zip.*/\1/' gradle/wrapper/gradle-wrapper.properties)
+
+          gradle wrapper --gradle-version "$GRADLE_VERSION"
+
+          chmod +x gradlew
+
+          echo "Building SPYNSA GUARD..."
+          ./gradlew --no-daemon assembleDebug
+
+          mkdir -p "$CM_BUILD_DIR"
+          cp app/build/outputs/apk/debug/*.apk "$CM_BUILD_DIR/"
+
+    artifacts:
+      - "*.apk"
