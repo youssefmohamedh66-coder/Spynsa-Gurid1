@@ -1,147 +1,21 @@
-
 workflows:
-  android-build:
-    name: SPYNSA GUARD Android Build
-    max_build_duration: 60
+  spynsa-guard-debug:
+    name: SPYNSA GUARD - Debug APK
     instance_type: mac_mini_m2
-
+    max_build_duration: 30
     environment:
       java: 17
-
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: "*"
+          include: true
+          source: true
     scripts:
-      - name: Extract Android Project
-        script: |
-          set -e
-
-          echo "Extracting SPYNSA GUARD..."
-          mkdir -p /tmp/spynsa_src
-          unzip -q -o Spynsa_v0.10.6.zip -d /tmp/spynsa_src
-
-      - name: Check Project Files
-        script: |
-          set -e
-
-          PROJECT_FILE=$(find /tmp/spynsa_src \
-            \( -name settings.gradle.kts -o -name settings.gradle \) \
-            -print -quit)
-
-          if [ -z "$PROJECT_FILE" ]; then
-            echo "ERROR: Android project not found"
-            exit 1
-          fi
-
-          PROJECT_DIR=$(dirname "$PROJECT_FILE")
-          echo "Project directory: $PROJECT_DIR"
-
-          cd "$PROJECT_DIR"
-
-          test -f app/build.gradle.kts
-          test -f gradle/wrapper/gradle-wrapper.properties
-
-          cat gradle/wrapper/gradle-wrapper.properties
-
-      - name: Install Gradle
-        script: |
-          set -e
-
-          if ! command -v gradle >/dev/null 2>&1; then
-            brew install gradle
-          fi
-
-          gradle --version
-
-      - name: Generate Gradle Wrapper
-        script: |
-          set -e
-
-          PROJECT_FILE=$(find /tmp/spynsa_src \
-            \( -name settings.gradle.kts -o -name settings.gradle \) \
-            -print -quit)
-
-          PROJECT_DIR=$(dirname "$PROJECT_FILE")
-          cd "$PROJECT_DIR"
-
-          GRADLE_VERSION=8.9
-
-          echo "Generating Gradle Wrapper $GRADLE_VERSION..."
-
-          gradle wrapper --gradle-version "$GRADLE_VERSION"
-
-          test -f gradle/wrapper/gradle-wrapper.jar
-          chmod +x gradlew
-
-          echo "Gradle Wrapper ready"
-
-      - name: Fix Kotlin Source
-        script: |
-          set -e
-
-          PROJECT_FILE=$(find /tmp/spynsa_src \
-            \( -name settings.gradle.kts -o -name settings.gradle \) \
-            -print -quit)
-
-          PROJECT_DIR=$(dirname "$PROJECT_FILE")
-          cd "$PROJECT_DIR"
-
-          python3 - <<'PY'
-          from pathlib import Path
-
-          p = Path(
-              "app/src/main/java/com/spynsa/guard/ui/components/ThreatFrame.kt"
-          )
-
-          if not p.exists():
-              raise SystemExit("ERROR: ThreatFrame.kt not found")
-
-          source = p.read_text()
-          required = "import androidx.compose.runtime.getValue"
-
-          if required not in source:
-              lines = source.splitlines()
-              package_index = next(
-                  (i for i, line in enumerate(lines)
-                   if line.startswith("package ")),
-                  None
-              )
-
-              if package_index is None:
-                  raise SystemExit("ERROR: package declaration not found")
-
-              lines.insert(package_index + 1, "")
-              lines.insert(package_index + 2, required)
-              p.write_text("\n".join(lines) + "\n")
-
-          print("ThreatFrame.kt import fix applied")
-          PY
-
-      - name: Build Debug APK
-        script: |
-          set -e
-
-          PROJECT_FILE=$(find /tmp/spynsa_src \
-            \( -name settings.gradle.kts -o -name settings.gradle \) \
-            -print -quit)
-
-          PROJECT_DIR=$(dirname "$PROJECT_FILE")
-          cd "$PROJECT_DIR"
-
-          echo "Starting SPYNSA GUARD build..."
-
-          ./gradlew --no-daemon assembleDebug
-
-          APK=$(find app/build/outputs/apk/debug \
-            -name "*.apk" -print -quit)
-
-          if [ -z "$APK" ]; then
-            echo "ERROR: APK was not generated"
-            exit 1
-          fi
-
-          mkdir -p "$CM_BUILD_DIR"
-
-          cp "$APK" "$CM_BUILD_DIR/SPYNSA-GUARD-debug.apk"
-
-          echo "APK generated successfully"
-
+      - name: Make gradlew executable
+        script: chmod +x gradlew
+      - name: Build debug APK
+        script: ./gradlew assembleDebug --stacktrace
     artifacts:
-      - SPYNSA-GUARD-debug.apk
+      - app/build/outputs/apk/debug/*.apk
