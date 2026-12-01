@@ -7,8 +7,6 @@ workflows:
       java: 17
       groups:
         - spynsa_secrets
-    android_signing:
-      - spynsa_keystore
     triggering:
       events:
         - push
