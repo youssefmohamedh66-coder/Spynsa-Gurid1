@@ -34,7 +34,14 @@ workflows:
       - name: Build signed release APK
         script: |
           set -e
+          echo "$KEYSTORE_B64" | base64 --decode > "$CM_BUILD_DIR/release.jks"
+          export CM_KEYSTORE_PATH="$CM_BUILD_DIR/release.jks"
+          export CM_KEYSTORE_PASSWORD="$SPY_KS_PASS"
+          export CM_KEY_ALIAS="$SPY_KEY_ALIAS"
+          export CM_KEY_PASSWORD="$SPY_KEY_PASS"
+          export SPYNSA_CERT_SHA256="$SPYNSA_CERT_SHA256"
           cd "$CM_BUILD_DIR/project"
           "$HOME/gradle-8.9/bin/gradle" assembleRelease --stacktrace
+          rm -f "$CM_BUILD_DIR/release.jks"
     artifacts:
       - project/app/build/outputs/apk/release/*.apk
