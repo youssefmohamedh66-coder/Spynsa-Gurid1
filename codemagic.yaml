@@ -1,10 +1,14 @@
 workflows:
-  android-build:
-    name: SPYNSA GUARD - Debug APK
+  android-release:
+    name: SPYNSA GUARD - Release APK (signed)
     instance_type: mac_mini_m2
-    max_build_duration: 30
+    max_build_duration: 45
     environment:
       java: 17
+      groups:
+        - spynsa_secrets
+    android_signing:
+      - spynsa_keystore
     triggering:
       events:
         - push
@@ -19,7 +23,10 @@ workflows:
           cd "$CM_BUILD_DIR"
           rm -rf project
           mkdir project
-          unzip -q Spynsa_v0_10_7.zip -d project
+          unzip -q Spynsa_v0_10_13.zip -d project
+          test -f project/settings.gradle.kts
+          test -f project/app/build.gradle.kts
+          echo "Project extracted:"
           ls project
       - name: Install Gradle 8.9
         script: |
@@ -28,10 +35,10 @@ workflows:
           curl -fsSL -o gradle-8.9-bin.zip https://services.gradle.org/distributions/gradle-8.9-bin.zip
           unzip -q -o gradle-8.9-bin.zip
           "$HOME/gradle-8.9/bin/gradle" --version
-      - name: Build debug APK
+      - name: Build signed release APK
         script: |
           set -e
           cd "$CM_BUILD_DIR/project"
-          "$HOME/gradle-8.9/bin/gradle" assembleDebug --stacktrace
+          "$HOME/gradle-8.9/bin/gradle" assembleRelease --stacktrace
     artifacts:
-      - project/app/build/outputs/apk/debug/*.apk
+      - project/app/build/outputs/apk/release/*.apk
