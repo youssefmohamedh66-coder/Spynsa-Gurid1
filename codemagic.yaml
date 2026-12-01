@@ -5,6 +5,7 @@ workflows:
     max_build_duration: 30
     environment:
       java: 17
+      android: true
     triggering:
       events:
         - push
@@ -13,9 +14,17 @@ workflows:
           include: true
           source: true
     scripts:
-      - name: Make gradlew executable
-        script: chmod +x gradlew
+      - name: Install Gradle 8.9
+        script: |
+          set -e
+          cd "$HOME"
+          curl -fsSL -o gradle-8.9-bin.zip https://services.gradle.org/distributions/gradle-8.9-bin.zip
+          unzip -q -o gradle-8.9-bin.zip
+          ls "$HOME/gradle-8.9/bin/gradle"
       - name: Build debug APK
-        script: ./gradlew assembleDebug --stacktrace
+        script: |
+          set -e
+          cd "$CM_BUILD_DIR"
+          "$HOME/gradle-8.9/bin/gradle" assembleDebug --stacktrace
     artifacts:
       - app/build/outputs/apk/debug/*.apk
