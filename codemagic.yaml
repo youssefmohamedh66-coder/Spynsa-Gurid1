@@ -3,12 +3,17 @@ workflows:
   android-build:
     name: SPYNSA GUARD Android Build
     max_build_duration: 60
-    instance_type: linux
+    instance_type: mac_mini_m2
 
     environment:
       java: 17
 
     scripts:
+      - name: Check Gradle Wrapper
+        script: |
+          ls -la
+          ls -la gradle/wrapper/
+
       - name: Build Debug APK
         script: |
           chmod +x gradlew
