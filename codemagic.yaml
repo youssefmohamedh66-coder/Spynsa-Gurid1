@@ -8,16 +8,22 @@ workflows:
     environment:
       java: 17
 
+    
     scripts:
-      - name: Check Gradle Wrapper
+      - name: Extract Android Project
         script: |
-          ls -la
-          ls -la gradle/wrapper/
+          mkdir -p /tmp/spynsa_src
+          unzip -q Spynsa_v0.10.6.zip -d /tmp/spynsa_src
+          find /tmp/spynsa_src -name settings.gradle.kts -o -name settings.gradle
 
-      - name: Build Debug APK
+      - name: Check Project Files
         script: |
-          chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
-
-    artifacts:
-      - app/build/outputs/apk/debug/*.apk
+          PROJECT_FILE=$(find /tmp/spynsa_src -name settings.gradle.kts -o -name settings.gradle | head -n 1)
+          if [ -z "$PROJECT_FILE" ]; then
+            echo "ERROR: Android Gradle project not found in ZIP"
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$PROJECT_FILE")
+          echo "Project directory: $PROJECT_DIR"
+          ls -la "$PROJECT_DIR"
+          ls -la "$PROJECT_DIR/gradle/wrapper" || true
