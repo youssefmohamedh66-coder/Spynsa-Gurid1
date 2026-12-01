@@ -13,6 +13,14 @@ workflows:
           include: true
           source: true
     scripts:
+      - name: Extract project from ZIP
+        script: |
+          set -e
+          cd "$CM_BUILD_DIR"
+          rm -rf project
+          mkdir project
+          unzip -q Spynsa_v0_10_7.zip -d project
+          ls project
       - name: Install Gradle 8.9
         script: |
           set -e
@@ -23,7 +31,7 @@ workflows:
       - name: Build debug APK
         script: |
           set -e
-          cd "$CM_BUILD_DIR"
+          cd "$CM_BUILD_DIR/project"
           "$HOME/gradle-8.9/bin/gradle" assembleDebug --stacktrace
     artifacts:
-      - app/build/outputs/apk/debug/*.apk
+      - project/app/build/outputs/apk/debug/*.apk
