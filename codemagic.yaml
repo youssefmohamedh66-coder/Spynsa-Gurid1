@@ -5,10 +5,6 @@ workflows:
     max_build_duration: 45
     environment:
       java: 17
-      groups:
-        - spynsa_secrets
-    android_signing:
-      - spynsa_keystore
     triggering:
       events:
         - push
@@ -26,8 +22,6 @@ workflows:
           unzip -q Spynsa_v0_10_13.zip -d project
           test -f project/settings.gradle.kts
           test -f project/app/build.gradle.kts
-          echo "Project extracted:"
-          ls project
       - name: Install Gradle 8.9
         script: |
           set -e
