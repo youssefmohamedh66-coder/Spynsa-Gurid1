@@ -9,39 +9,109 @@ workflows:
       java: 17
 
     scripts:
-      - name: Extract and Build Android Project
+      - name: Extract Android Project
         script: |
           set -e
 
+          echo "Extracting SPYNSA GUARD..."
           mkdir -p /tmp/spynsa_src
-          unzip -q Spynsa_v0.10.6.zip -d /tmp/spynsa_src
+          unzip -q -o Spynsa_v0.10.6.zip -d /tmp/spynsa_src
 
-          PROJECT_FILE=$(find /tmp/spynsa_src -name settings.gradle.kts -o -name settings.gradle | head -n 1)
+      - name: Check Project Files
+        script: |
+          set -e
+
+          PROJECT_FILE=$(find /tmp/spynsa_src \
+            \( -name settings.gradle.kts -o -name settings.gradle \) \
+            -print -quit)
+
           if [ -z "$PROJECT_FILE" ]; then
-            echo "Android project not found"
+            echo "ERROR: Gradle project not found"
             exit 1
           fi
 
           PROJECT_DIR=$(dirname "$PROJECT_FILE")
+          echo "Project directory: $PROJECT_DIR"
+
           cd "$PROJECT_DIR"
 
-          echo "Checking Gradle installation..."
+          test -f app/build.gradle.kts || {
+            echo "ERROR: app/build.gradle.kts missing"
+            exit 1
+          }
+
+          test -f gradle/wrapper/gradle-wrapper.properties || {
+            echo "ERROR: Gradle wrapper properties missing"
+            exit 1
+          }
+
+          cat gradle/wrapper/gradle-wrapper.properties
+
+      - name: Install Gradle
+        script: |
+          set -e
+
           if ! command -v gradle >/dev/null 2>&1; then
             brew install gradle
           fi
 
-          echo "Generating missing Gradle Wrapper..."
-          GRADLE_VERSION=$(sed -E 's/.*gradle-([0-9][0-9.]*)-(bin|all)\.zip.*/\1/' gradle/wrapper/gradle-wrapper.properties)
+          gradle --version
+
+      - name: Generate Gradle Wrapper
+        script: |
+          set -e
+
+          PROJECT_FILE=$(find /tmp/spynsa_src \
+            \( -name settings.gradle.kts -o -name settings.gradle \) \
+            -print -quit)
+
+          PROJECT_DIR=$(dirname "$PROJECT_FILE")
+          cd "$PROJECT_DIR"
+
+          GRADLE_VERSION=8.9
+
+          echo "Generating Gradle Wrapper $GRADLE_VERSION..."
 
           gradle wrapper --gradle-version "$GRADLE_VERSION"
 
+          if [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
+            echo "ERROR: gradle-wrapper.jar was not generated"
+            exit 1
+          fi
+
           chmod +x gradlew
 
-          echo "Building SPYNSA GUARD..."
+          echo "Gradle Wrapper generated successfully"
+
+      - name: Build Debug APK
+        script: |
+          set -e
+
+          PROJECT_FILE=$(find /tmp/spynsa_src \
+            \( -name settings.gradle.kts -o -name settings.gradle \) \
+            -print -quit)
+
+          PROJECT_DIR=$(dirname "$PROJECT_FILE")
+          cd "$PROJECT_DIR"
+
+          echo "Starting Android build..."
+
           ./gradlew --no-daemon assembleDebug
 
+          echo "Checking APK output..."
+
+          APK=$(find app/build/outputs/apk/debug \
+            -name "*.apk" -print -quit)
+
+          if [ -z "$APK" ]; then
+            echo "ERROR: APK was not generated"
+            exit 1
+          fi
+
           mkdir -p "$CM_BUILD_DIR"
-          cp app/build/outputs/apk/debug/*.apk "$CM_BUILD_DIR/"
+          cp "$APK" "$CM_BUILD_DIR/SPYNSA-GUARD-debug.apk"
+
+          echo "APK generated successfully"
 
     artifacts:
-      - "*.apk"
+      - SPYNSA-GUARD-debug.apk
