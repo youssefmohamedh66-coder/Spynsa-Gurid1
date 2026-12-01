@@ -26,7 +26,7 @@ workflows:
             -print -quit)
 
           if [ -z "$PROJECT_FILE" ]; then
-            echo "ERROR: Gradle project not found"
+            echo "ERROR: Android project not found"
             exit 1
           fi
 
@@ -35,15 +35,8 @@ workflows:
 
           cd "$PROJECT_DIR"
 
-          test -f app/build.gradle.kts || {
-            echo "ERROR: app/build.gradle.kts missing"
-            exit 1
-          }
-
-          test -f gradle/wrapper/gradle-wrapper.properties || {
-            echo "ERROR: Gradle wrapper properties missing"
-            exit 1
-          }
+          test -f app/build.gradle.kts
+          test -f gradle/wrapper/gradle-wrapper.properties
 
           cat gradle/wrapper/gradle-wrapper.properties
 
@@ -74,14 +67,52 @@ workflows:
 
           gradle wrapper --gradle-version "$GRADLE_VERSION"
 
-          if [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
-            echo "ERROR: gradle-wrapper.jar was not generated"
-            exit 1
-          fi
-
+          test -f gradle/wrapper/gradle-wrapper.jar
           chmod +x gradlew
 
-          echo "Gradle Wrapper generated successfully"
+          echo "Gradle Wrapper ready"
+
+      - name: Fix Kotlin Source
+        script: |
+          set -e
+
+          PROJECT_FILE=$(find /tmp/spynsa_src \
+            \( -name settings.gradle.kts -o -name settings.gradle \) \
+            -print -quit)
+
+          PROJECT_DIR=$(dirname "$PROJECT_FILE")
+          cd "$PROJECT_DIR"
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path(
+              "app/src/main/java/com/spynsa/guard/ui/components/ThreatFrame.kt"
+          )
+
+          if not p.exists():
+              raise SystemExit("ERROR: ThreatFrame.kt not found")
+
+          source = p.read_text()
+          required = "import androidx.compose.runtime.getValue"
+
+          if required not in source:
+              lines = source.splitlines()
+              package_index = next(
+                  (i for i, line in enumerate(lines)
+                   if line.startswith("package ")),
+                  None
+              )
+
+              if package_index is None:
+                  raise SystemExit("ERROR: package declaration not found")
+
+              lines.insert(package_index + 1, "")
+              lines.insert(package_index + 2, required)
+              p.write_text("\n".join(lines) + "\n")
+
+          print("ThreatFrame.kt import fix applied")
+          PY
 
       - name: Build Debug APK
         script: |
@@ -94,11 +125,9 @@ workflows:
           PROJECT_DIR=$(dirname "$PROJECT_FILE")
           cd "$PROJECT_DIR"
 
-          echo "Starting Android build..."
+          echo "Starting SPYNSA GUARD build..."
 
           ./gradlew --no-daemon assembleDebug
-
-          echo "Checking APK output..."
 
           APK=$(find app/build/outputs/apk/debug \
             -name "*.apk" -print -quit)
@@ -109,6 +138,7 @@ workflows:
           fi
 
           mkdir -p "$CM_BUILD_DIR"
+
           cp "$APK" "$CM_BUILD_DIR/SPYNSA-GUARD-debug.apk"
 
           echo "APK generated successfully"
